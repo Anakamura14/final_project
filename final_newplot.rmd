@@ -1,0 +1,1613 @@
+---
+title: "new_plot Package"
+author: "Asuka Nakamura"
+date: "2025-10-30"
+output: word_document
+---
+
+```{r}
+# Trial 1 of code - creating the basic skeleton of new_plot( ) with some 
+# customization defaults.
+# Custom plotting function that builds on ggplot2 plots with default themes,
+# colors, labels, and plot types.
+new_plot <- function(data, x, y,
+                        type = "point", 
+                        palette = "purple", 
+                        theme_style = "minimal", 
+                        title = NULL, 
+                        subtitle = NULL, 
+                        caption = NULL) {
+
+  # Load ggplot2 for plotting  
+  library(ggplot2)
+
+# Make sure the type and palette are treated as character strings
+# and not other types like factors.
+type <- as.character(type)
+palette <- as.character(palette)
+
+# Define custom color palettes
+  palette_colors <- switch(
+  palette,
+  "cyan" = c("#008B8B", "#00CDCD", "#00EEEE", "#00FFFF"),
+  "purple" = c("#68228B", "#9932CC", "#B23AEE", "#BF3EFF"),
+  "red"= c("#8B2323", "#CD3333", "#EE3B3B", "#FF4040"),
+  c("#458B00")
+  )
+  
+  # Initialize the ggplot object with data and aesthetic mappings 
+  p <- ggplot(data, aes_string(x = x, y = y))
+  
+  # Add geometry layers based on the selected type of graph
+  p <- switch(
+  type,
+  "point" = p + geom_point(color = palette_colors[1], size = 4, alpha = 0.8),
+  "boxplot" = p + geom_boxplot(fill = palette_colors[2], 
+                               color = "gray", alpha = 0.9),
+  "bar" = p + geom_bar(stat = "identity", fill = palette_colors[3], 
+                       color = "white"),
+  "line" = p + geom_line(color = palette_colors[1], size = 1.5),
+  "violin" = p + geom_violin(fill = palette_colors[2], 
+                             color = "gray", alpha = 0.8), 
+  stop("Invalid type: must choose 'point', 'boxplot', 
+       'bar', 'line', or 'violin'")
+  )
+  
+  # Choose a theme style for the graph
+  theme_choice <- switch(
+  theme_style, 
+  "minimal" = theme_minimal(base_family = "Helvetica", base_size = 14), 
+  "classic" = theme_classic(base_family = "Times", base_size = 14),
+  theme_minimal()
+  )
+  
+  # Applying the theme and additional styling for better visuals such as 
+  # centering or bolding the text. Title of the graph is defaulted to
+  # "Plot of y by x" if a title is not explicitly defined.
+  p <- p + 
+  theme_choice + 
+  theme(
+    plot.title = element_text(face = "bold", hjust = 0.5, size = 16),
+    plot.subtitle = element_text(hjust = 0.5, size = 12, color = "black"),
+    plot.caption = element_text(hjust = 1, color = "black", size = 10),
+    axis.title = element_text(face = "bold"),
+    axis.text = element_text(color = "black")
+  ) +
+  labs(
+    title = if (!is.null(title)) title else paste("Plot of", y, "by", x),
+    subtitle = subtitle,
+    caption = caption, 
+    x = x, 
+    y = y
+  )
+
+  # Return the final ggplot product.
+return(p)
+
+}
+```
+
+```{r}
+# Trial 2 attempt to make the original code from trial 1 without base R.
+
+#Custom plotting function that builds on ggplot2 plots 
+# with default themes, colors, labels, and plot types.
+new_plot <- function(data, x, y,
+                        type = "point", 
+                        palette = "purple", 
+                        theme_style = "minimal", 
+                        title = NULL, 
+                        subtitle = NULL, 
+                        caption = NULL) {
+  
+  # Load ggplot2, dplyr, and rlang
+  library(ggplot2)
+  library(dplyr)
+  library(rlang)
+  
+  # Capture the x and y variables as quosures
+  x_var <- enquo(x)
+  y_var <- enquo(y)
+  
+  # Define custom color palettes
+  palette_colors <- switch(
+    palette,
+    "cyan" = c("#008B8B", "#00CDCD", "#00EEEE", "#00FFFF"),
+    "purple" = c("#68228B", "#9932CC", "#B23AEE", "#BF3EFF"),
+    "red"= c("#8B2323", "#CD3333", "#EE3B3B", "#FF4040"),
+    c("#458B00")
+  )
+  
+  # Initialize the ggplot object aesthetic mapping
+  p <- ggplot(data, aes(x = !!x_var, y = !!y_var))
+  
+  # Add geometric layering based on the appropriate type of graph that is defined 
+  p <- switch(
+    type,
+    "point" = p + geom_point(color = palette_colors[1], size = 4, alpha = 0.8),
+    "boxplot" = p + geom_boxplot(fill = palette_colors[2], 
+                                 color = "gray", alpha = 0.9),
+    "bar" = p + geom_bar(stat = "identity", fill = palette_colors[3], 
+                         color = "white"),
+    "line" = p + geom_line(color = palette_colors[1], size = 1.5),
+    "violin" = p + geom_violin(fill = palette_colors[2], 
+                               color = "gray", alpha = 0.8), 
+    stop("Invalid type: must choose 'point', 'boxplot', 'bar', 
+         'line', or 'violin'")
+  )
+  
+  # Defining default theme styles that can be used 
+  theme_choice <- switch(
+    theme_style, 
+    "minimal" = theme_minimal(base_family = "Helvetica", base_size = 14), 
+    "classic" = theme_classic(base_family = "Times", base_size = 14),
+    theme_minimal()
+  )
+  
+  # Convert x and y variable quosures to strings for labeling 
+  x_lab <- as_label(x_var)
+  y_lab <- as_label(y_var)
+  
+  # Apply additional styling to the plot such as making the text bold, 
+  # centering the text, etc. If no specifications to a title are given, 
+  # then "Plot of y by x" will be the default template used. 
+  p <- p + 
+    theme_choice + 
+    theme(
+      plot.title = element_text(face = "bold", hjust = 0.5, size = 16),
+      plot.subtitle = element_text(hjust = 0.5, size = 12, color = "black"),
+      plot.caption = element_text(hjust = 1, color = "black", size = 10),
+      axis.title = element_text(face = "bold"),
+      axis.text = element_text(color = "black")
+    ) +
+    labs(
+      title = if (!is.null(title)) title else paste("Plot of", y_lab, "by", x_lab),
+      subtitle = subtitle,
+      caption = caption, 
+      x = x_lab, 
+      y = y_lab
+    )
+  
+  # Final ggplot is returned
+  return(p)
+  
+}
+```
+
+```{r}
+# Trial 3 - adding a grouping variable to trial 2 code and associated colors.
+new_plot <- function(data, x, y,
+                        group_var = NULL,
+                        type = NULL,
+                        palette = NULL,
+                        theme_style = NULL,
+                        title = NULL,
+                        subtitle = NULL,
+                        caption = NULL) {
+
+  # Load required libraries
+  library(ggplot2)
+  library(rlang)
+  library(dplyr)
+
+  # Capture variables as quosures
+  x_var <- enquo(x)
+  y_var <- enquo(y)
+  group_quo <- enquo(group_var)
+
+  # Define custom color palettes
+  palette_colors <- switch(
+    palette,
+    "cyan" = c("#008B8B", "#00CDCD", "#00EEEE", "#00FFFF"),
+    "purple" = c("#68228B", "#9932CC", "#B23AEE", "#BF3EFF"),
+    "red" = c("#8B2323", "#CD3333", "#EE3B3B", "#FF4040"),
+    c("#458B00")  # default fallback
+  )
+
+  # Initialize base plot with or without group aesthetics
+  if (!quo_is_null(group_quo)) {
+    p <- ggplot(data, aes(x = !!x_var, y = !!y_var, 
+                          color = !!group_quo, fill = !!group_quo))
+  } else {
+    p <- ggplot(data, aes(x = !!x_var, y = !!y_var))
+  }
+
+  # Add geometry layer based on type and grouping
+  p <- switch(
+    type,
+    "point" = {
+      if (!quo_is_null(group_quo)) {
+        p + geom_point(size = 4, alpha = 0.8) +
+          scale_color_manual(values = palette_colors)
+      } else {
+        p + geom_point(color = palette_colors[1], size = 4, alpha = 0.8)
+      }
+    },
+    "boxplot" = {
+      if (!quo_is_null(group_quo)) {
+        p + geom_boxplot(alpha = 0.8) +
+          scale_fill_manual(values = palette_colors)
+      } else {
+        p + geom_boxplot(fill = palette_colors[2], color = "gray", alpha = 0.9)
+      }
+    },
+    "bar" = {
+      if (!quo_is_null(group_quo)) {
+        p + geom_bar(stat = "identity", position = "dodge") +
+          scale_fill_manual(values = palette_colors)
+      } else {
+        p + geom_bar(stat = "identity", fill = palette_colors[3], color = "white")
+      }
+    },
+    "line" = {
+      if (!quo_is_null(group_quo)) {
+        p + geom_line(size = 1.5, alpha = 0.8) +
+          scale_color_manual(values = palette_colors)
+      } else {
+        p + geom_line(color = palette_colors[1], size = 1.5)
+      }
+    },
+    "violin" = {
+      if (!quo_is_null(group_quo)) {
+        p + geom_violin(alpha = 0.8) +
+          scale_fill_manual(values = palette_colors)
+      } else {
+        p + geom_violin(fill = palette_colors[2], color = "gray", alpha = 0.8)
+      }
+    },
+    stop("Invalid type: choose from 'point', 'boxplot', 'bar', 'line', or 'violin'")
+  )
+
+  # Choose theme
+  theme_choice <- switch(
+    theme_style,
+    "minimal" = theme_minimal(base_family = "Helvetica", base_size = 14),
+    "classic" = theme_classic(base_family = "Times", base_size = 14),
+    theme_minimal()
+  )
+
+  # Labels
+  x_lab <- as_label(x_var)
+  y_lab <- as_label(y_var)
+  group_lab <- if (!quo_is_null(group_quo)) as_label(group_quo) else NULL
+
+  # Title fallback if not provided
+  title_text <- if (!is.null(title)) title else paste("Plot of", 
+                                                      y_lab, "by", x_lab)
+
+  # Apply theme and labels
+  p <- p +
+    theme_choice +
+    theme(
+      plot.title = element_text(face = "bold", hjust = 0.5, size = 16),
+      plot.subtitle = element_text(hjust = 0.5, size = 12, color = "black"),
+      plot.caption = element_text(hjust = 1, color = "black", size = 10),
+      axis.title = element_text(face = "bold"),
+      axis.text = element_text(color = "black")
+    ) +
+    labs(
+      title = title_text,
+      subtitle = subtitle,
+      caption = caption,
+      x = x_lab,
+      y = y_lab,
+      color = group_lab,
+      fill = group_lab
+    )
+
+  return(p)
+}
+
+```
+
+```{r}
+#Trial 4 - enhancing group color handling
+
+new_plot <- function(data, x, y, 
+                        group = NULL,
+                        type = NULL,
+                        palette = NULL,
+                        theme_style = NULL,
+                        title = NULL,
+                        subtitle = NULL,
+                        caption = NULL) {
+
+  # Load required libraries
+  library(ggplot2)
+  library(rlang)
+  library(dplyr)
+  library(glue)
+  library(viridisLite)
+  
+  # Capture variables as quosures
+  x_var <- enquo(x)
+  y_var <- enquo(y)
+  group_var <- enquo(group)
+
+  # Determine number of groups
+  if (!quo_is_null(group_var)) {
+    group_col <- as_name(group_var)
+    if (group_col %in% names(data)) {
+      n_groups <- n_distinct(pull(data, !!group_var))
+    } else {
+      n_groups <- 1L
+    }
+  } else {
+    n_groups <- 1L
+  }
+
+  # Define custom palettes
+  palette_list <- list(
+    cyan   = c("#008B8B", "#00CDCD", "#00EEEE", "#00FFFF"),
+    purple = c("#68228B", "#9932CC", "#B23AEE", "#BF3EFF"),
+    red    = c("#8B2323", "#CD3333", "#EE3B3B", "#FF4040")
+  )
+  
+  # Handle palette logic (default = viridis)
+  if (is.null(palette) || !(palette %in% names(palette_list))) {
+    palette_colors <- viridisLite::viridis(n_groups)
+  } else {
+    palette_colors <- palette_list[[palette]]
+    if (n_groups > length(palette_colors)) {
+      palette_colors <- viridisLite::viridis(n_groups)
+    }
+  }
+
+  # Initialize ggplot
+  if (!quo_is_null(group_var)) {
+    p <- ggplot(data, aes(x = !!x_var, y = !!y_var, color = !!group_var, fill = !!group_var))
+  } else {
+    p <- ggplot(data, aes(x = !!x_var, y = !!y_var))
+  }
+
+  # Add geometry based on type
+  if (type == "point") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_point(size = 3, alpha = 0.8) +
+        scale_color_manual(values = palette_colors)
+    } else {
+      p <- p + geom_point(color = palette_colors[2], size = 3, alpha = 0.8)
+    }
+
+  } else if (type == "line") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_line(size = 1.2, alpha = 0.8) +
+        scale_color_manual(values = palette_colors)
+    } else {
+      p <- p + geom_line(color = palette_colors[1], size = 1.2, alpha = 0.8)
+    }
+
+  } else if (type == "boxplot") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_boxplot(alpha = 0.8) +
+        scale_fill_manual(values = palette_colors)
+    } else {
+      p <- p + geom_boxplot(fill = palette_colors[2], color = "gray", alpha = 0.9)
+    }
+
+  } else if (type == "violin") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_violin(alpha = 0.8, scale = "width", trim = FALSE) +
+        scale_fill_manual(values = palette_colors)
+    } else {
+      p <- p + geom_violin(fill = palette_colors[2], color = "gray30", alpha = 0.9,
+                           scale = "width", trim = FALSE)
+    }
+
+  } else {
+    rlang::abort("Invalid type: choose from 'point', 'line', 'boxplot', or 'violin'.")
+  }
+
+  # Apply theme
+  theme_choice <- switch(
+    theme_style,
+    "minimal" = theme_minimal(base_family = "Helvetica", base_size = 14),
+    "classic" = theme_classic(base_family = "Times", base_size = 14),
+    theme_minimal() # default
+  )
+
+  # Axis and legend labels
+  x_lab <- as_label(x_var)
+  y_lab <- as_label(y_var)
+  group_lab <- if (!quo_is_null(group_var)) as_label(group_var) else NULL
+
+  # Default title if none provided
+  title_text <- if (!is.null(title)) {
+    title
+  } else {
+    glue("Plot of {y_lab} by {x_lab}")
+  }
+
+  # Finalize plot
+  p <- p +
+    theme_choice +
+    theme(
+      plot.title = element_text(face = "bold", hjust = 0.5, size = 16),
+      plot.subtitle = element_text(hjust = 0.5, size = 12, color = "black"),
+      plot.caption = element_text(hjust = 1, color = "black", size = 10),
+      axis.title = element_text(face = "bold"),
+      axis.text = element_text(color = "black")
+    ) +
+    labs(
+      title = title_text,
+      subtitle = subtitle,
+      caption = caption,
+      x = x_lab,
+      y = y_lab,
+      color = group_lab,
+      fill = group_lab
+    )
+
+  return(p)
+}
+
+``` 
+
+```{r}
+# Test 1
+new_plot(iris, x = Species, y = Sepal.Length, 
+                        type = "violin",
+                        palette = "red",
+                        theme_style = "minimal",
+                        title = "Sepal Length by Species",
+                        subtitle = "Retrieved from the Iris Dataset",
+                        caption = NULL)
+
+# Test 2 
+new_plot(iris,
+         x = Sepal.Length,
+         y = Petal.Length,
+         group = Species,
+         type = "point",
+         palette = "purple",
+         theme_style = "minimal",
+         title = "Petal Length vs Sepal Length",
+         subtitle = "Colored by Species")
+
+# Test Case 3
+new_plot(ToothGrowth,
+         x = supp,
+         y = len,
+         type = "boxplot",
+         palette = "red",
+         theme_style = "classic",
+         title = "Tooth Length by Supplement Type",
+         subtitle = "Guinea pig tooth growth study")
+
+# Test Case 4
+new_plot(economics,
+         x = date,
+         y = psavert,
+         type = "line",
+         palette = "cyan",
+         theme_style = "minimal",
+         title = "U.S. Personal Savings Rate Over Time",
+         subtitle = "From the ggplot2 economics dataset")
+
+# Test case 5 (error in each group not showing a different shade of purple)
+new_plot(iris,
+         x = Species,
+         y = Sepal.Length,
+         group = Species,
+         type = "violin",
+         palette = "purple",
+         theme_style = "minimal",
+         title = "Violin: Sepal Length by Species")
+
+```
+```{r}
+new_plot <- function(data, x, y, 
+                     group = NULL,
+                     type = NULL,
+                     palette = NULL,
+                     theme_style = NULL,
+                     title = NULL,
+                     subtitle = NULL,
+                     caption = NULL) {
+
+  # Load required libraries
+  library(ggplot2)
+  library(rlang)
+  library(dplyr)
+  library(glue)
+  library(viridisLite)
+  
+  # Capture variables as quosures
+  x_var <- enquo(x)
+  y_var <- enquo(y)
+  group_var <- enquo(group)
+
+  # Determine number of groups
+  if (!quo_is_null(group_var)) {
+    group_col <- as_name(group_var)
+    if (group_col %in% names(data)) {
+      n_groups <- n_distinct(pull(data, !!group_var))
+    } else {
+      n_groups <- 1L
+    }
+  } else if (!quo_is_null(x_var) && is.factor(pull(data, !!x_var))) {
+    n_groups <- n_distinct(pull(data, !!x_var))
+  } else {
+    n_groups <- 1L
+  }
+
+  # Define custom palettes
+  palette_list <- list(
+    cyan   = c("#008B8B", "#00CDCD", "#00EEEE", "#00FFFF"),
+    purple = c("#68228B", "#9932CC", "#B23AEE", "#BF3EFF"),
+    red    = c("#8B2323", "#CD3333", "#EE3B3B", "#FF4040")
+  )
+  
+  # Handle palette logic (default = viridis)
+  if (is.null(palette) || !(palette %in% names(palette_list))) {
+    palette_colors <- viridisLite::viridis(n_groups)
+  } else {
+    palette_colors <- palette_list[[palette]]
+    if (n_groups > length(palette_colors)) {
+      palette_colors <- viridisLite::viridis(n_groups)
+    } else {
+      # Interpolate palette to match number of groups
+      palette_colors <- colorRampPalette(palette_colors)(n_groups)
+
+    }
+  }
+
+  # Initialize ggplot
+  if (!quo_is_null(group_var)) {
+    p <- ggplot(data, aes(x = !!x_var, y = !!y_var, color = !!group_var, fill = !!group_var))
+  } else {
+    p <- ggplot(data, aes(x = !!x_var, y = !!y_var))
+  }
+
+  # Add geometry based on type
+  if (type == "point") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_point(size = 3, alpha = 0.8) +
+        scale_color_manual(values = palette_colors)
+    } else {
+      p <- p + geom_point(color = palette_colors[2], size = 3, alpha = 0.8)
+    }
+
+  } else if (type == "line") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_line(size = 1.2, alpha = 0.8) +
+        scale_color_manual(values = palette_colors)
+    } else {
+      p <- p + geom_line(color = palette_colors[1], size = 1.2, alpha = 0.8)
+    }
+
+  } else if (type == "boxplot") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_boxplot(alpha = 0.8) +
+        scale_fill_manual(values = palette_colors)
+    } else {
+      p <- p + geom_boxplot(fill = palette_colors[2], color = "gray", alpha = 0.9)
+    }
+
+  } else if (type == "violin") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_violin(alpha = 0.8, scale = "width", trim = FALSE) +
+        scale_fill_manual(values = palette_colors)
+    } else if (!quo_is_null(x_var) && is.factor(pull(data, !!x_var))) {
+      # Automatically use x variable as fill
+      p <- p + geom_violin(aes(fill = !!x_var), alpha = 0.8, scale = "width", trim = FALSE) +
+        scale_fill_manual(values = palette_colors)
+    } else {
+      p <- p + geom_violin(fill = palette_colors[2], color = "gray30", alpha = 0.9,
+                           scale = "width", trim = FALSE)
+    }
+
+  } else {
+    rlang::abort("Invalid type: choose from 'point', 'line', 'boxplot', or 'violin'.")
+  }
+
+  # Apply theme
+  theme_choice <- switch(
+    theme_style,
+    "minimal" = theme_minimal(base_family = "Helvetica", base_size = 14),
+    "classic" = theme_classic(base_family = "Times", base_size = 14),
+    theme_minimal() # default
+  )
+
+  # Axis and legend labels
+  x_lab <- as_label(x_var)
+  y_lab <- as_label(y_var)
+  group_lab <- if (!quo_is_null(group_var)) as_label(group_var) else NULL
+
+  # Default title if none provided
+  title_text <- if (!is.null(title)) {
+    title
+  } else {
+    glue("Plot of {y_lab} by {x_lab}")
+  }
+
+  # Finalize plot
+  p <- p +
+    theme_choice +
+    theme(
+      plot.title = element_text(face = "bold", hjust = 0.5, size = 16),
+      plot.subtitle = element_text(hjust = 0.5, size = 12, color = "black"),
+      plot.caption = element_text(hjust = 1, color = "black", size = 10),
+      axis.title = element_text(face = "bold"),
+      axis.text = element_text(color = "black")
+    ) +
+    labs(
+      title = title_text,
+      subtitle = subtitle,
+      caption = caption,
+      x = x_lab,
+      y = y_lab,
+      color = group_lab,
+      fill = group_lab
+    )
+
+  return(p)
+}
+```
+
+```{r}
+library(ggplot2)
+
+# Another test case 
+new_plot(iris,
+         x = Species,
+         y = Sepal.Length,
+         type = "violin",
+         palette = "purple",
+         theme_style = "minimal",
+         title = "Violin: Sepal Length by Species",
+         subtitle = "Automatically colored by x variable")
+
+# Another Test Case
+
+new_plot(mpg,
+         x = class,
+         y = hwy,
+         type = "violin",
+         palette = "red",        # red palette only has 4 colors
+         theme_style = "minimal",
+         title = "Highway MPG by Car Class",
+         subtitle = "Testing viridis fallback for >4 groups")
+
+
+```
+
+```{r}
+new_plot <- function(data, x, y, 
+                     group = NULL,
+                     type = NULL,
+                     palette = NULL,
+                     theme_style = NULL,
+                     title = NULL,
+                     subtitle = NULL,
+                     caption = NULL) {
+
+  # Load required libraries
+  library(ggplot2)
+  library(rlang)
+  library(dplyr)
+  library(glue)
+  library(viridisLite)
+  
+  # Capture variables as quosures
+  x_var <- enquo(x)
+  y_var <- enquo(y)
+  group_var <- enquo(group)
+
+  # Determine number of groups
+  if (!quo_is_null(group_var)) {
+    n_groups <- n_distinct(pull(data, !!group_var))
+  } else if (!quo_is_null(x_var) && is.factor(pull(data, !!x_var))) {
+    n_groups <- n_distinct(pull(data, !!x_var))
+  } else {
+    n_groups <- 1L
+  }
+
+  # Define custom palettes
+  palette_list <- list(
+    cyan   = c("#008B8B", "#00CDCD", "#00EEEE", "#00FFFF"),
+    purple = c("#68228B", "#9932CC", "#B23AEE", "#BF3EFF"),
+    red    = c("#8B2323", "#CD3333", "#EE3B3B", "#FF4040")
+  )
+  
+  # Handle palette logic
+  if (is.null(palette) || !(palette %in% names(palette_list))) {
+    palette_colors <- viridisLite::viridis(n_groups)
+  } else {
+    if (n_groups > length(palette_list[[palette]])) {
+      # Too many groups → use viridis
+      palette_colors <- viridisLite::viridis(n_groups)
+    } else {
+      # Interpolate custom palette to match number of groups
+      palette_colors <- colorRampPalette(palette_list[[palette]])(n_groups)
+    }
+  }
+
+  # Initialize ggplot
+  if (!quo_is_null(group_var)) {
+    p <- ggplot(data, aes(x = !!x_var, y = !!y_var, color = !!group_var, fill = !!group_var))
+  } else {
+    p <- ggplot(data, aes(x = !!x_var, y = !!y_var))
+  }
+
+  # Add geometry based on type
+  if (type == "point") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_point(size = 3, alpha = 0.8) +
+        scale_color_manual(values = palette_colors)
+    } else {
+      p <- p + geom_point(color = palette_colors[1], size = 3, alpha = 0.8)
+    }
+
+  } else if (type == "line") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_line(size = 1.2, alpha = 0.8) +
+        scale_color_manual(values = palette_colors)
+    } else {
+      p <- p + geom_line(color = palette_colors[1], size = 1.2, alpha = 0.8)
+    }
+
+  } else if (type == "boxplot") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_boxplot(alpha = 0.8) +
+        scale_fill_manual(values = palette_colors)
+    } else {
+      p <- p + geom_boxplot(fill = palette_colors[1], color = "gray", alpha = 0.9)
+    }
+
+  } else if (type == "violin") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_violin(alpha = 0.8, scale = "width", trim = FALSE) +
+        scale_fill_manual(values = palette_colors)
+    } else if (!quo_is_null(x_var) && is.factor(pull(data, !!x_var))) {
+      # Map fill to x variable automatically
+      p <- p + geom_violin(aes(fill = !!x_var), alpha = 0.8, scale = "width", trim = FALSE) +
+        scale_fill_manual(values = palette_colors)
+    } else {
+      p <- p + geom_violin(fill = palette_colors[1], color = "gray30", alpha = 0.9,
+                           scale = "width", trim = FALSE)
+    }
+
+  } else {
+    rlang::abort("Invalid type: choose from 'point', 'line', 'boxplot', or 'violin'.")
+  }
+
+  # Apply theme
+  theme_choice <- switch(
+    theme_style,
+    "minimal" = theme_minimal(base_family = "Helvetica", base_size = 14),
+    "classic" = theme_classic(base_family = "Times", base_size = 14),
+    theme_minimal() # default
+  )
+
+  # Axis and legend labels
+  x_lab <- as_label(x_var)
+  y_lab <- as_label(y_var)
+  group_lab <- if (!quo_is_null(group_var)) as_label(group_var) else NULL
+
+  # Default title if none provided
+  title_text <- if (!is.null(title)) {
+    title
+  } else {
+    glue("Plot of {y_lab} by {x_lab}")
+  }
+
+  # Finalize plot
+  p <- p +
+    theme_choice +
+    theme(
+      plot.title = element_text(face = "bold", hjust = 0.5, size = 16),
+      plot.subtitle = element_text(hjust = 0.5, size = 12, color = "black"),
+      plot.caption = element_text(hjust = 1, color = "black", size = 10),
+      axis.title = element_text(face = "bold"),
+      axis.text = element_text(color = "black")
+    ) +
+    labs(
+      title = title_text,
+      subtitle = subtitle,
+      caption = caption,
+      x = x_lab,
+      y = y_lab,
+      color = group_lab,
+      fill = group_lab
+    )
+
+  return(p)
+}
+```
+
+```{r}
+new_plot(mpg,
+         x = class,
+         y = hwy,
+         group = class,
+         type = "violin",
+         palette = "red",        # red palette only has 4 colors
+         theme_style = "minimal",
+         title = "Highway MPG by Car Class",
+         subtitle = "Testing viridis fallback for >4 groups")
+
+```
+
+```{r}
+# Black outlines on violin plots for a cleaner look 
+new_plot <- function(data, x, y, 
+                     group = NULL,
+                     type = NULL,
+                     palette = NULL,
+                     theme_style = NULL,
+                     title = NULL,
+                     subtitle = NULL,
+                     caption = NULL) {
+
+  # Load required libraries
+  library(ggplot2)
+  library(rlang)
+  library(dplyr)
+  library(glue)
+  library(viridisLite)
+  
+  # Capture variables as quosures
+  x_var <- enquo(x)
+  y_var <- enquo(y)
+  group_var <- enquo(group)
+
+  # Determine number of groups
+  if (!quo_is_null(group_var)) {
+    n_groups <- n_distinct(pull(data, !!group_var))
+  } else if (!quo_is_null(x_var) && is.factor(pull(data, !!x_var))) {
+    n_groups <- n_distinct(pull(data, !!x_var))
+  } else {
+    n_groups <- 1L
+  }
+
+  # Define custom palettes
+  palette_list <- list(
+    cyan   = c("#008B8B", "#00CDCD", "#00EEEE", "#00FFFF"),
+    purple = c("#68228B", "#9932CC", "#B23AEE", "#BF3EFF"),
+    red    = c("#8B2323", "#CD3333", "#EE3B3B", "#FF4040")
+  )
+  
+  # Handle palette logic
+  if (is.null(palette) || !(palette %in% names(palette_list))) {
+    palette_colors <- viridisLite::viridis(n_groups)
+  } else {
+    if (n_groups > length(palette_list[[palette]])) {
+      # Too many groups → use viridis
+      palette_colors <- viridisLite::viridis(n_groups)
+    } else {
+      # Interpolate custom palette to match number of groups
+      palette_colors <- colorRampPalette(palette_list[[palette]])(n_groups)
+    }
+  }
+
+  # Initialize ggplot
+  if (!quo_is_null(group_var)) {
+    p <- ggplot(data, aes(x = !!x_var, y = !!y_var, color = !!group_var, fill = !!group_var))
+  } else {
+    p <- ggplot(data, aes(x = !!x_var, y = !!y_var))
+  }
+
+  # Add geometry based on type
+  if (type == "point") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_point(size = 3, alpha = 0.8) +
+        scale_color_manual(values = palette_colors)
+    } else {
+      p <- p + geom_point(color = palette_colors[1], size = 3, alpha = 0.8)
+    }
+
+  } else if (type == "line") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_line(size = 1.2, alpha = 0.8) +
+        scale_color_manual(values = palette_colors)
+    } else {
+      p <- p + geom_line(color = palette_colors[1], size = 1.2, alpha = 0.8)
+    }
+
+  } else if (type == "boxplot") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_boxplot(alpha = 0.8) +
+        scale_fill_manual(values = palette_colors)
+    } else {
+      p <- p + geom_boxplot(fill = palette_colors[1], color = "gray", alpha = 0.9)
+    }
+
+  } else if (type == "violin") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_violin(alpha = 0.8, scale = "width", trim = FALSE, color = "black") +
+        scale_fill_manual(values = palette_colors)
+    } else if (!quo_is_null(x_var) && is.factor(pull(data, !!x_var))) {
+      # Map fill to x variable automatically, black outline
+      p <- p + geom_violin(aes(fill = !!x_var),
+                           alpha = 0.8,
+                           scale = "width",
+                           trim = FALSE,
+                           color = "black") +
+        scale_fill_manual(values = palette_colors)
+    } else {
+      p <- p + geom_violin(fill = palette_colors[1], color = "black", alpha = 0.9,
+                           scale = "width", trim = FALSE)
+    }
+
+  } else {
+    rlang::abort("Invalid type: choose from 'point', 'line', 'boxplot', or 'violin'.")
+  }
+
+  # Apply theme
+  theme_choice <- switch(
+    theme_style,
+    "minimal" = theme_minimal(base_family = "Helvetica", base_size = 14),
+    "classic" = theme_classic(base_family = "Times", base_size = 14),
+    theme_minimal() # default
+  )
+
+  # Axis and legend labels
+  x_lab <- as_label(x_var)
+  y_lab <- as_label(y_var)
+  group_lab <- if (!quo_is_null(group_var)) as_label(group_var) else NULL
+
+  # Default title if none provided
+  title_text <- if (!is.null(title)) {
+    title
+  } else {
+    glue("Plot of {y_lab} by {x_lab}")
+  }
+
+  # Finalize plot
+  p <- p +
+    theme_choice +
+    theme(
+      plot.title = element_text(face = "bold", hjust = 0.5, size = 16),
+      plot.subtitle = element_text(hjust = 0.5, size = 12, color = "black"),
+      plot.caption = element_text(hjust = 1, color = "black", size = 10),
+      axis.title = element_text(face = "bold"),
+      axis.text = element_text(color = "black")
+    ) +
+    labs(
+      title = title_text,
+      subtitle = subtitle,
+      caption = caption,
+      x = x_lab,
+      y = y_lab,
+      color = group_lab,
+      fill = group_lab
+    )
+
+  return(p)
+}
+```
+
+```{r}
+new_plot(mpg,
+         x = class,
+         y = hwy,
+         group = class,
+         type = "violin",
+         palette = "red",        # red palette only has 4 colors
+         theme_style = "minimal",
+         title = "Highway MPG by Car Class",
+         subtitle = "Testing viridis fallback for >4 groups")
+```
+```{r}
+# Creating a more exhaustive list of colors 
+new_plot <- function(data, x, y, 
+                     group = NULL,
+                     type = NULL,
+                     palette = NULL,
+                     theme_style = NULL,
+                     title = NULL,
+                     subtitle = NULL,
+                     caption = NULL) {
+
+  # Load required libraries
+  library(ggplot2)
+  library(rlang)
+  library(dplyr)
+  library(glue)
+  library(viridisLite)
+  
+  # Capture variables as quosures
+  x_var <- enquo(x)
+  y_var <- enquo(y)
+  group_var <- enquo(group)
+
+  # Determine number of groups
+  if (!quo_is_null(group_var)) {
+    n_groups <- n_distinct(pull(data, !!group_var))
+  } else if (!quo_is_null(x_var) && is.factor(pull(data, !!x_var))) {
+    n_groups <- n_distinct(pull(data, !!x_var))
+  } else {
+    n_groups <- 1L
+  }
+
+  # Define expanded custom palettes
+  palette_list <- list(
+    cyan   = c("#008B8B", "#00CDCD", "#00EEEE", "#00FFFF", "#20B2AA", "#48D1CC"),
+    purple = c("#68228B", "#9932CC", "#B23AEE", "#BF3EFF", "#9B30FF", "#D8BFD8"),
+    red    = c("#8B2323", "#CD3333", "#EE3B3B", "#FF4040", "#FF6347", "#FA8072"),
+    blue   = c("#00008B", "#0000CD", "#4169E1", "#1E90FF", "#00BFFF", "#87CEFA"),
+    green  = c("#006400", "#008000", "#228B22", "#32CD32", "#3CB371", "#66CDAA"),
+    orange = c("#FF8C00", "#FFA500", "#FFB347", "#FF7F50", "#FF6347", "#FF4500"),
+    pink   = c("#FF1493", "#FF69B4", "#FF82AB", "#FFB6C1", "#FFC0CB", "#FF69B4"),
+    yellow = c("#FFD700", "#FFFF00", "#FFFACD", "#FAFAD2", "#FFEFD5", "#FFF8DC")
+  )
+  
+  # Handle palette logic
+  if (is.null(palette) || !(palette %in% names(palette_list))) {
+    palette_colors <- viridisLite::viridis(n_groups)
+  } else {
+    if (n_groups > length(palette_list[[palette]])) {
+      # Too many groups → use viridis
+      palette_colors <- viridisLite::viridis(n_groups)
+    } else {
+      # Interpolate custom palette to match number of groups
+      palette_colors <- colorRampPalette(palette_list[[palette]])(n_groups)
+    }
+  }
+
+  # Initialize ggplot
+  if (!quo_is_null(group_var)) {
+    p <- ggplot(data, aes(x = !!x_var, y = !!y_var, color = !!group_var, fill = !!group_var))
+  } else {
+    p <- ggplot(data, aes(x = !!x_var, y = !!y_var))
+  }
+
+  # Add geometry based on type
+  if (type == "point") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_point(size = 3, alpha = 0.8) +
+        scale_color_manual(values = palette_colors)
+    } else {
+      p <- p + geom_point(color = palette_colors[1], size = 3, alpha = 0.8)
+    }
+
+  } else if (type == "line") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_line(size = 1.2, alpha = 0.8) +
+        scale_color_manual(values = palette_colors)
+    } else {
+      p <- p + geom_line(color = palette_colors[1], size = 1.2, alpha = 0.8)
+    }
+
+  } else if (type == "boxplot") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_boxplot(alpha = 0.8) +
+        scale_fill_manual(values = palette_colors)
+    } else {
+      p <- p + geom_boxplot(fill = palette_colors[1], color = "gray", alpha = 0.9)
+    }
+
+  } else if (type == "violin") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_violin(alpha = 0.8, scale = "width", trim = FALSE, color = "black") +
+        scale_fill_manual(values = palette_colors)
+    } else if (!quo_is_null(x_var) && is.factor(pull(data, !!x_var))) {
+      # Map fill to x variable automatically, black outline
+      p <- p + geom_violin(aes(fill = !!x_var),
+                           alpha = 0.8,
+                           scale = "width",
+                           trim = FALSE,
+                           color = "black") +
+        scale_fill_manual(values = palette_colors)
+    } else {
+      p <- p + geom_violin(fill = palette_colors[1], color = "black", alpha = 0.9,
+                           scale = "width", trim = FALSE)
+    }
+
+  } else {
+    rlang::abort("Invalid type: choose from 'point', 'line', 'boxplot', or 'violin'.")
+  }
+
+  # Apply theme
+  theme_choice <- switch(
+    theme_style,
+    "minimal" = theme_minimal(base_family = "Helvetica", base_size = 14),
+    "classic" = theme_classic(base_family = "Times", base_size = 14),
+    theme_minimal() # default
+  )
+
+  # Axis and legend labels
+  x_lab <- as_label(x_var)
+  y_lab <- as_label(y_var)
+  group_lab <- if (!quo_is_null(group_var)) as_label(group_var) else NULL
+
+  # Default title if none provided
+  title_text <- if (!is.null(title)) {
+    title
+  } else {
+    glue("Plot of {y_lab} by {x_lab}")
+  }
+
+  # Finalize plot
+  p <- p +
+    theme_choice +
+    theme(
+      plot.title = element_text(face = "bold", hjust = 0.5, size = 16),
+      plot.subtitle = element_text(hjust = 0.5, size = 12, color = "black"),
+      plot.caption = element_text(hjust = 1, color = "black", size = 10),
+      axis.title = element_text(face = "bold"),
+      axis.text = element_text(color = "black")
+    ) +
+    labs(
+      title = title_text,
+      subtitle = subtitle,
+      caption = caption,
+      x = x_lab,
+      y = y_lab,
+      color = group_lab,
+      fill = group_lab
+    )
+
+  return(p)
+}
+```
+
+```{r}
+new_plot(iris,
+         x = Sepal.Length,
+         y = Petal.Length,
+         group = Species,
+         type = "point",
+         palette = "purple",
+         theme_style = "minimal",
+         title = "Petal Length vs Sepal Length",
+         subtitle = "Colored by Species")
+```
+
+```{r}
+new_plot(iris,
+         x = Species,
+         y = Sepal.Length,
+         group = Species,
+         type = "violin",
+         palette = "purple",
+         theme_style = "minimal",
+         title = "Violin: Sepal Length by Species",
+         subtitle = "Automatically colored by x variable")
+```
+
+```{r}
+# Edit for strict input validation 
+new_plot <- function(data, x, y, 
+                     group = NULL,
+                     type = NULL,
+                     palette = NULL,
+                     theme_style = NULL,
+                     title = NULL,
+                     subtitle = NULL,
+                     caption = NULL) {
+
+  # Load required libraries
+  library(ggplot2)
+  library(rlang)
+  library(dplyr)
+  library(glue)
+  library(viridisLite)
+  
+  # Validate input data type
+  if (!inherits(data, "data.frame")) {
+    stop(
+      glue::glue("Error in new_plot(): Unsupported data type '{class(data)[1]}'. Please provide a data frame or tibble."),
+      call. = FALSE
+    )
+  }
+
+  # Disallow grouped tibbles
+  if ("grouped_df" %in% class(data)) {
+    stop(
+      "Error in new_plot(): Grouped tibbles are not supported. Please ungroup before using new_plot().",
+      call. = FALSE
+    )
+  }
+
+  # Capture variables as quosures
+  x_var <- enquo(x)
+  y_var <- enquo(y)
+  group_var <- enquo(group)
+
+  # Determine number of groups
+  if (!quo_is_null(group_var)) {
+    n_groups <- n_distinct(pull(data, !!group_var))
+  } else if (!quo_is_null(x_var) && is.factor(pull(data, !!x_var))) {
+    n_groups <- n_distinct(pull(data, !!x_var))
+  } else {
+    n_groups <- 1L
+  }
+
+  # Define expanded custom palettes
+  palette_list <- list(
+    cyan   = c("#008B8B", "#00CDCD", "#00EEEE", "#00FFFF", "#20B2AA", "#48D1CC"),
+    purple = c("#68228B", "#9932CC", "#B23AEE", "#BF3EFF", "#9B30FF", "#D8BFD8"),
+    red    = c("#8B2323", "#CD3333", "#EE3B3B", "#FF4040", "#FF6347", "#FA8072"),
+    blue   = c("#00008B", "#0000CD", "#4169E1", "#1E90FF", "#00BFFF", "#87CEFA"),
+    green  = c("#006400", "#008000", "#228B22", "#32CD32", "#3CB371", "#66CDAA"),
+    orange = c("#FF8C00", "#FFA500", "#FFB347", "#FF7F50", "#FF6347", "#FF4500"),
+    pink   = c("#FF1493", "#FF69B4", "#FF82AB", "#FFB6C1", "#FFC0CB", "#FF69B4"),
+    yellow = c("#FFD700", "#FFFF00", "#FFFACD", "#FAFAD2", "#FFEFD5", "#FFF8DC")
+  )
+  
+  # Handle palette logic
+  if (is.null(palette) || !(palette %in% names(palette_list))) {
+    palette_colors <- viridisLite::viridis(n_groups)
+  } else {
+    if (n_groups > length(palette_list[[palette]])) {
+      # Too many groups → use viridis
+      palette_colors <- viridisLite::viridis(n_groups)
+    } else {
+      # Interpolate custom palette to match number of groups
+      palette_colors <- colorRampPalette(palette_list[[palette]])(n_groups)
+    }
+  }
+
+  # Initialize ggplot
+  if (!quo_is_null(group_var)) {
+    p <- ggplot(data, aes(x = !!x_var, y = !!y_var, color = !!group_var, fill = !!group_var))
+  } else {
+    p <- ggplot(data, aes(x = !!x_var, y = !!y_var))
+  }
+
+  # Add geometry based on type
+  if (type == "point") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_point(size = 3, alpha = 0.8) +
+        scale_color_manual(values = palette_colors)
+    } else {
+      p <- p + geom_point(color = palette_colors[1], size = 3, alpha = 0.8)
+    }
+
+  } else if (type == "line") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_line(size = 1.2, alpha = 0.8) +
+        scale_color_manual(values = palette_colors)
+    } else {
+      p <- p + geom_line(color = palette_colors[1], size = 1.2, alpha = 0.8)
+    }
+
+  } else if (type == "boxplot") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_boxplot(alpha = 0.8) +
+        scale_fill_manual(values = palette_colors)
+    } else {
+      p <- p + geom_boxplot(fill = palette_colors[1], color = "gray", alpha = 0.9)
+    }
+
+  } else if (type == "violin") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_violin(alpha = 0.8, scale = "width", trim = FALSE, color = "black") +
+        scale_fill_manual(values = palette_colors)
+    } else if (!quo_is_null(x_var) && is.factor(pull(data, !!x_var))) {
+      # Map fill to x variable automatically, black outline
+      p <- p + geom_violin(aes(fill = !!x_var),
+                           alpha = 0.8,
+                           scale = "width",
+                           trim = FALSE,
+                           color = "black") +
+        scale_fill_manual(values = palette_colors)
+    } else {
+      p <- p + geom_violin(fill = palette_colors[1], color = "black", alpha = 0.9,
+                           scale = "width", trim = FALSE)
+    }
+
+  } else {
+    rlang::abort("Invalid type: choose from 'point', 'line', 'boxplot', or 'violin'.")
+  }
+
+  # Apply theme
+  theme_choice <- switch(
+    theme_style,
+    "minimal" = theme_minimal(base_family = "Helvetica", base_size = 14),
+    "classic" = theme_classic(base_family = "Times", base_size = 14),
+    theme_minimal() # default
+  )
+
+  # Axis and legend labels
+  x_lab <- as_label(x_var)
+  y_lab <- as_label(y_var)
+  group_lab <- if (!quo_is_null(group_var)) as_label(group_var) else NULL
+
+  # Default title if none provided
+  title_text <- if (!is.null(title)) {
+    title
+  } else {
+    glue("Plot of {y_lab} by {x_lab}")
+  }
+
+  # Finalize plot
+  p <- p +
+    theme_choice +
+    theme(
+      plot.title = element_text(face = "bold", hjust = 0.5, size = 16),
+      plot.subtitle = element_text(hjust = 0.5, size = 12, color = "black"),
+      plot.caption = element_text(hjust = 1, color = "black", size = 10),
+      axis.title = element_text(face = "bold"),
+      axis.text = element_text(color = "black")
+    ) +
+    labs(
+      title = title_text,
+      subtitle = subtitle,
+      caption = caption,
+      x = x_lab,
+      y = y_lab,
+      color = group_lab,
+      fill = group_lab
+    )
+
+  return(p)
+}
+```
+
+```{r}
+library(ggplot2)
+library(dplyr)
+
+# ---------------------------
+# 1️⃣ Violin plot - 5 groups (palette interpolation)
+# ---------------------------
+new_plot(mpg,
+         x = class,  # factor with 7 levels
+         y = hwy,
+         group = class,
+         type = "violin",
+         palette = "blue",   # 6-color palette, interpolated for 7 classes
+         theme_style = "minimal",
+         title = "Highway MPG by Car Class",
+         subtitle = "Blue palette with black outlines and viridis fallback if needed")
+
+# ---------------------------
+# 2️⃣ Violin plot - fewer groups (4 levels)
+# ---------------------------
+mpg_small <- mpg %>% filter(class %in% c("compact", "suv", "midsize", "minivan"))
+new_plot(mpg_small,
+         x = class,
+         y = hwy,
+         group = class,
+         type = "violin",
+         palette = "red",    # 6-color palette, interpolated for 4 classes
+         theme_style = "classic",
+         title = "Highway MPG by Selected Classes",
+         subtitle = "Red palette, black outlines")
+
+# ---------------------------
+# 3️⃣ Point plot - grouped
+# ---------------------------
+new_plot(iris,
+         x = Sepal.Width,
+         y = Sepal.Length,
+         group = Species,
+         type = "point",
+         palette = "green",
+         theme_style = "minimal",
+         title = "Sepal Length by Sepal Width",
+         subtitle = "Grouped point plot")
+
+# ---------------------------
+# 4️⃣ Line plot - grouped
+# ---------------------------
+# Create sample long data for demonstration
+iris_long <- iris %>%
+  group_by(Species) %>%
+  mutate(Index = row_number()) %>%
+  ungroup()
+
+new_plot(iris_long,
+         x = Index,
+         y = Sepal.Length,
+         group = Species,
+         type = "line",
+         palette = "orange",
+         theme_style = "minimal",
+         title = "Sepal Length Across Index",
+         subtitle = "Grouped line plot with orange palette")
+
+# ---------------------------
+# 5️⃣ Boxplot - grouped
+# ---------------------------
+mtcars$cyl_factor <- factor(mtcars$cyl)
+new_plot(mtcars,
+         x = cyl_factor,
+         y = mpg,
+         group = cyl_factor,
+         type = "boxplot",
+         palette = "purple",
+         theme_style = "minimal",
+         title = "MPG by Cylinder Count",
+         subtitle = "Purple palette with 3 cylinder groups")
+
+# ---------------------------
+# 6️⃣ Violin plot - >6 groups (viridis fallback)
+# ---------------------------
+# Use a factor with 7 levels to trigger viridis fallback
+mpg$class <- as.factor(mpg$class)
+new_plot(mpg,
+         x = class,
+         y = hwy,
+         group = class,
+         type = "violin",
+         palette = "pink",   # only 6 colors, 7 groups → viridis fallback
+         theme_style = "minimal",
+         title = "Highway MPG by Car Class (Viridis Fallback)",
+         subtitle = "Pink palette too small, automatically using viridis")
+```
+```{r}
+# black outline for boxplots 
+new_plot <- function(data, x, y, 
+                     group = NULL,
+                     type = NULL,
+                     palette = NULL,
+                     theme_style = NULL,
+                     title = NULL,
+                     subtitle = NULL,
+                     caption = NULL) {
+
+  # Load required libraries
+  library(ggplot2)
+  library(rlang)
+  library(dplyr)
+  library(glue)
+  library(viridisLite)
+  
+  # Validate input data type
+  if (!inherits(data, "data.frame")) {
+    stop(
+      glue::glue("Error in new_plot(): Unsupported data type '{class(data)[1]}'. Please provide a data frame or tibble."),
+      call. = FALSE
+    )
+  }
+
+  # Disallow grouped tibbles
+  if ("grouped_df" %in% class(data)) {
+    stop(
+      "Error in new_plot(): Grouped tibbles are not supported. Please ungroup before using new_plot().",
+      call. = FALSE
+    )
+  }
+
+  # Capture variables as quosures
+  x_var <- enquo(x)
+  y_var <- enquo(y)
+  group_var <- enquo(group)
+
+  # Determine number of groups
+  if (!quo_is_null(group_var)) {
+    n_groups <- n_distinct(pull(data, !!group_var))
+  } else if (!quo_is_null(x_var) && is.factor(pull(data, !!x_var))) {
+    n_groups <- n_distinct(pull(data, !!x_var))
+  } else {
+    n_groups <- 1L
+  }
+
+  # Define expanded custom palettes
+  palette_list <- list(
+    cyan   = c("#008B8B", "#00CDCD", "#00EEEE", "#00FFFF", "#20B2AA", "#48D1CC"),
+    purple = c("#68228B", "#9932CC", "#B23AEE", "#BF3EFF", "#9B30FF", "#D8BFD8"),
+    red    = c("#8B2323", "#CD3333", "#EE3B3B", "#FF4040", "#FF6347", "#FA8072"),
+    blue   = c("#00008B", "#0000CD", "#4169E1", "#1E90FF", "#00BFFF", "#87CEFA"),
+    green  = c("#006400", "#008000", "#228B22", "#32CD32", "#3CB371", "#66CDAA"),
+    orange = c("#FF8C00", "#FFA500", "#FFB347", "#FF7F50", "#FF6347", "#FF4500"),
+    pink   = c("#FF1493", "#FF69B4", "#FF82AB", "#FFB6C1", "#FFC0CB", "#FF69B4"),
+    yellow = c("#FFD700", "#FFFF00", "#FFFACD", "#FAFAD2", "#FFEFD5", "#FFF8DC")
+  )
+  
+  # Handle palette logic
+  if (is.null(palette) || !(palette %in% names(palette_list))) {
+    palette_colors <- viridisLite::viridis(n_groups)
+  } else {
+    if (n_groups > length(palette_list[[palette]])) {
+      # Too many groups → use viridis
+      palette_colors <- viridisLite::viridis(n_groups)
+    } else {
+      # Interpolate custom palette to match number of groups
+      palette_colors <- colorRampPalette(palette_list[[palette]])(n_groups)
+    }
+  }
+
+  # Initialize ggplot
+  if (!quo_is_null(group_var)) {
+    p <- ggplot(data, aes(x = !!x_var, y = !!y_var, color = !!group_var, fill = !!group_var))
+  } else {
+    p <- ggplot(data, aes(x = !!x_var, y = !!y_var))
+  }
+
+  # Add geometry based on type
+  if (type == "point") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_point(size = 3, alpha = 0.8) +
+        scale_color_manual(values = palette_colors)
+    } else {
+      p <- p + geom_point(color = palette_colors[1], size = 3, alpha = 0.8)
+    }
+
+  } else if (type == "line") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_line(size = 1.2, alpha = 0.8) +
+        scale_color_manual(values = palette_colors)
+    } else {
+      p <- p + geom_line(color = palette_colors[1], size = 1.2, alpha = 0.8)
+    }
+
+  } else if (type == "boxplot") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_boxplot(alpha = 0.8, color = "black") +
+        scale_fill_manual(values = palette_colors)
+    } else {
+      p <- p + geom_boxplot(fill = palette_colors[1], color = "black", alpha = 0.9)
+    }
+
+  } else if (type == "violin") {
+    if (!quo_is_null(group_var)) {
+      p <- p + geom_violin(alpha = 0.8, scale = "width", trim = FALSE, color = "black") +
+        scale_fill_manual(values = palette_colors)
+    } else if (!quo_is_null(x_var) && is.factor(pull(data, !!x_var))) {
+      # Map fill to x variable automatically, black outline
+      p <- p + geom_violin(aes(fill = !!x_var),
+                           alpha = 0.8,
+                           scale = "width",
+                           trim = FALSE,
+                           color = "black") +
+        scale_fill_manual(values = palette_colors)
+    } else {
+      p <- p + geom_violin(fill = palette_colors[1], color = "black", alpha = 0.9,
+                           scale = "width", trim = FALSE)
+    }
+
+  } else {
+    rlang::abort("Invalid type: choose from 'point', 'line', 'boxplot', or 'violin'.")
+  }
+
+  # Apply theme
+  theme_choice <- switch(
+    theme_style,
+    "minimal" = theme_minimal(base_family = "Helvetica", base_size = 14),
+    "classic" = theme_classic(base_family = "Times", base_size = 14),
+    theme_minimal() # default
+  )
+
+  # Axis and legend labels
+  x_lab <- as_label(x_var)
+  y_lab <- as_label(y_var)
+  group_lab <- if (!quo_is_null(group_var)) as_label(group_var) else NULL
+
+  # Default title if none provided
+  title_text <- if (!is.null(title)) {
+    title
+  } else {
+    glue("Plot of {y_lab} by {x_lab}")
+  }
+
+  # Finalize plot
+  p <- p +
+    theme_choice +
+    theme(
+      plot.title = element_text(face = "bold", hjust = 0.5, size = 16),
+      plot.subtitle = element_text(hjust = 0.5, size = 12, color = "black"),
+      plot.caption = element_text(hjust = 1, color = "black", size = 10),
+      axis.title = element_text(face = "bold"),
+      axis.text = element_text(color = "black")
+    ) +
+    labs(
+      title = title_text,
+      subtitle = subtitle,
+      caption = caption,
+      x = x_lab,
+      y = y_lab,
+      color = group_lab,
+      fill = group_lab
+    )
+
+  return(p)
+}
+```
+
+```{r}
+mtcars$cyl_factor <- factor(mtcars$cyl)
+new_plot(mtcars,
+         x = cyl_factor,
+         y = mpg,
+         group = cyl_factor,
+         type = "boxplot",
+         palette = "purple",
+         theme_style = "minimal",
+         title = "MPG by Cylinder Count",
+         subtitle = "Purple palette with 3 cylinder groups")
+```
